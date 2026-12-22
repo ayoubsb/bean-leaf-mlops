@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bean leaf check</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
+  img { max-width: 100%; margin: 1rem 0; border-radius: 8px; }
+  button { padding: .5rem 1.2rem; }
+  #error { color: #b00020; }
+</style>
+</head>
+<body>
+<h1>Bean leaf check</h1>
+<p>Upload a close-up photo of one bean leaf (JPEG or PNG, max 5 MB).</p>
+<form id="form">
+  <input type="file" id="file" accept="image/jpeg,image/png">
+  <button id="submit">Analyse</button>
+</form>
+<img id="preview" alt="Selected leaf" hidden>
+<p id="error" role="alert"></p>
+<section id="result" hidden>
+  <h2 id="label"></h2>
+  <p id="advice"></p>
+  <ul id="scores"></ul>
+  <small id="version"></small>
+</section>
+<script>
+const names = { healthy: "Healthy", bean_rust: "Bean rust", angular_leaf_spot: "Angular leaf spot" };
+const $ = id => document.getElementById(id);
+const percent = p => (p * 100).toFixed(1) + " %";
+
+$("file").addEventListener("change", () => {
+  const file = $("file").files[0];
+  $("preview").hidden = !file;
+  if (file) $("preview").src = URL.createObjectURL(file);
+  $("result").hidden = true;
+  $("error").textContent = "";
+});
+
+$("form").addEventListener("submit", async event => {
+  event.preventDefault();
+  $("error").textContent = "";
+  $("result").hidden = true;
+  const file = $("file").files[0];
+  if (!file) { $("error").textContent = "Choose a photo first."; return; }
+  const body = new FormData();
+  body.append("file", file);
+  $("submit").disabled = true;
+  try {
+    const response = await fetch("predict", { method: "POST", body });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.detail);
+    $("label").textContent = names[data.label] + " (" + percent(data.confidence) + ")";
+    $("advice").textContent = data.confidence < 0.6
+      ? "Low confidence: retake the photo in good light, or ask an agronomist."
+      : "This is an aid, not a diagnosis. Check doubtful cases with an agronomist.";
+    $("scores").replaceChildren(...Object.entries(data.scores).map(([key, p]) => {
+      const item = document.createElement("li");
+      item.textContent = names[key] + ": " + percent(p);
+      return item;
+    }));
+    $("version").textContent = "Model version " + data.model_version;
+    $("result").hidden = false;
+  } catch (error) {
+    $("error").textContent = error.message || "The request failed. Try again.";
+  } finally {
+    $("submit").disabled = false;
+  }
+});
+</script>
+</body>
+</html>
