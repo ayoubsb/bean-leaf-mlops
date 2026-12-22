@@ -5,68 +5,186 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bean leaf check</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 34rem; margin: 2rem auto; padding: 0 1rem; }
-  img { max-width: 100%; margin: 1rem 0; border-radius: 8px; }
-  button { padding: .5rem 1.2rem; }
-  #error { color: #b00020; }
+  :root {
+    --bg: #f4f7f2; --card: #fff; --text: #17251a; --muted: #5d6e60; --line: #dbe5d8;
+    --green: #237a3b; --green-soft: #e6f3e8; --amber: #a35c00; --amber-soft: #fdf1dc;
+    --red: #b3261e; --red-soft: #fdeceb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1611; --card: #18221b; --text: #e8f0e9; --muted: #9db0a1; --line: #2b3a2f;
+      --green: #56c271; --green-soft: #1b3323; --amber: #f0b454; --amber-soft: #3a2c12;
+      --red: #ff8a80; --red-soft: #3b1c1a;
+    }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  main { max-width: 62rem; margin: 0 auto; padding: 2.5rem 1.25rem; }
+  header { margin-bottom: 2rem; }
+  h1 { margin: 0 0 .25rem; font-size: clamp(1.8rem, 4vw, 2.5rem); letter-spacing: -.02em; }
+  h2 { margin: 0 0 1rem; font-size: 1.1rem; }
+  p { margin: 0; }
+  .muted { color: var(--muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); gap: 1.25rem; align-items: start; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 1.25rem; }
+  .drop { display: grid; place-items: center; text-align: center; min-height: 17rem; padding: 1rem; border: 2px dashed var(--line); border-radius: 12px; cursor: pointer; transition: .15s; }
+  .drop:hover, .drop.over, .drop:focus-within { border-color: var(--green); background: var(--green-soft); }
+  .drop svg { width: 3.5rem; height: 3.5rem; color: var(--green); }
+  .drop img { max-width: 100%; max-height: 18rem; border-radius: 8px; }
+  #file { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .actions { display: flex; gap: .75rem; margin-top: 1rem; }
+  button { font: inherit; font-weight: 600; padding: .7rem 1.2rem; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--text); cursor: pointer; }
+  button.primary { flex: 1; background: var(--green); border-color: var(--green); color: var(--card); }
+  button:disabled { opacity: .6; cursor: wait; }
+  #error { margin-top: 1rem; padding: .75rem 1rem; border-radius: 10px; background: var(--red-soft); color: var(--red); }
+  #error:empty { display: none; }
+  .badge { display: inline-block; padding: .2rem .7rem; border-radius: 99px; font-size: .8rem; font-weight: 600; background: var(--amber-soft); color: var(--amber); }
+  .badge.good { background: var(--green-soft); color: var(--green); }
+  #label { font-size: 1.7rem; margin: .5rem 0; }
+  #advice { margin-bottom: 1.25rem; }
+  .score { margin-bottom: .75rem; }
+  .score div { display: flex; justify-content: space-between; font-size: .9rem; }
+  .track { height: .55rem; border-radius: 99px; background: var(--line); overflow: hidden; }
+  .fill { height: 100%; background: var(--green); transition: width .5s; }
+  ul { margin: 0; padding-left: 1.2rem; }
+  footer { margin-top: 2rem; font-size: .85rem; }
 </style>
 </head>
 <body>
-<h1>Bean leaf check</h1>
-<p>Upload a close-up photo of one bean leaf (JPEG or PNG, max 5 MB).</p>
-<form id="form">
-  <input type="file" id="file" accept="image/jpeg,image/png">
-  <button id="submit">Analyse</button>
-</form>
-<img id="preview" alt="Selected leaf" hidden>
-<p id="error" role="alert"></p>
-<section id="result" hidden>
-  <h2 id="label"></h2>
-  <p id="advice"></p>
-  <ul id="scores"></ul>
-  <small id="version"></small>
-</section>
+<main>
+  <header>
+    <h1>Bean leaf check</h1>
+    <p class="muted">Photograph one bean leaf to screen it for rust and angular leaf spot.</p>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <h2>1. Add a photo</h2>
+      <form id="form">
+        <label class="drop" id="drop">
+          <input type="file" id="file" accept="image/jpeg,image/png">
+          <span id="hint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M5 19C5 9 11 4 20 4c0 10-5 16-15 15Zm0 0 8-8"/></svg><br>
+            <strong>Drop a leaf photo here</strong><br>
+            <span class="muted">or click to browse · JPEG or PNG · max 5 MB</span>
+          </span>
+          <img id="preview" alt="Selected leaf" hidden>
+        </label>
+        <div class="actions">
+          <button class="primary" id="submit">Analyse leaf</button>
+          <button type="button" id="reset">Clear</button>
+        </div>
+      </form>
+      <p id="error" role="alert"></p>
+    </section>
+
+    <section class="card" aria-live="polite">
+      <h2>2. Result</h2>
+      <div id="empty">
+        <p class="muted">For a reliable result:</p>
+        <ul class="muted">
+          <li>Fill the frame with a single leaf</li>
+          <li>Use daylight and avoid strong shadows</li>
+          <li>Keep the spots in sharp focus</li>
+        </ul>
+      </div>
+      <div id="result" hidden>
+        <span class="badge" id="badge"></span>
+        <h3 id="label"></h3>
+        <p id="advice"></p>
+        <div id="scores"></div>
+        <small class="muted" id="version"></small>
+      </div>
+    </section>
+  </div>
+
+  <footer class="muted">This tool helps with screening and is not a diagnosis. Check doubtful cases with an agronomist.</footer>
+</main>
 <script>
-const names = { healthy: "Healthy", bean_rust: "Bean rust", angular_leaf_spot: "Angular leaf spot" };
+const classes = {
+  healthy: ["Healthy", "No sign of the two diseases was detected. Keep checking your plants regularly."],
+  bean_rust: ["Bean rust", "Check nearby plants for reddish-brown pustules and ask an agronomist about treatment."],
+  angular_leaf_spot: ["Angular leaf spot", "Check nearby plants for angular brown spots and avoid handling them while wet."]
+};
 const $ = id => document.getElementById(id);
 const percent = p => (p * 100).toFixed(1) + " %";
+let previewUrl;
 
-$("file").addEventListener("change", () => {
+function showResult(visible) {
+  $("result").hidden = !visible;
+  $("empty").hidden = visible;
+}
+
+function selectFile() {
   const file = $("file").files[0];
-  $("preview").hidden = !file;
-  if (file) $("preview").src = URL.createObjectURL(file);
-  $("result").hidden = true;
+  if (previewUrl) URL.revokeObjectURL(previewUrl);
+  previewUrl = file && file.size ? URL.createObjectURL(file) : null;
+  $("preview").hidden = !previewUrl;
+  $("hint").hidden = Boolean(previewUrl);
+  if (previewUrl) $("preview").src = previewUrl;
   $("error").textContent = "";
+  showResult(false);
+}
+
+function scoreBar([key, value]) {
+  const row = document.createElement("div");
+  row.className = "score";
+  const head = document.createElement("div");
+  const name = document.createElement("span");
+  const number = document.createElement("span");
+  name.textContent = classes[key][0];
+  number.textContent = percent(value);
+  head.append(name, number);
+  const track = document.createElement("div");
+  track.className = "track";
+  const fill = document.createElement("div");
+  fill.className = "fill";
+  fill.style.width = percent(value).replace(" ", "");
+  track.append(fill);
+  row.append(head, track);
+  return row;
+}
+
+$("file").addEventListener("change", selectFile);
+$("reset").addEventListener("click", () => { $("form").reset(); selectFile(); });
+
+for (const type of ["dragenter", "dragover"])
+  $("drop").addEventListener(type, event => { event.preventDefault(); $("drop").classList.add("over"); });
+$("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
+$("drop").addEventListener("drop", event => {
+  event.preventDefault();
+  $("drop").classList.remove("over");
+  if (event.dataTransfer.files.length) { $("file").files = event.dataTransfer.files; selectFile(); }
 });
 
 $("form").addEventListener("submit", async event => {
   event.preventDefault();
   $("error").textContent = "";
-  $("result").hidden = true;
+  showResult(false);
   const file = $("file").files[0];
   if (!file) { $("error").textContent = "Choose a photo first."; return; }
   const body = new FormData();
   body.append("file", file);
   $("submit").disabled = true;
+  $("submit").textContent = "Analysing…";
   try {
     const response = await fetch("predict", { method: "POST", body });
     const data = await response.json();
     if (!response.ok) throw new Error(data.detail);
-    $("label").textContent = names[data.label] + " (" + percent(data.confidence) + ")";
-    $("advice").textContent = data.confidence < 0.6
-      ? "Low confidence: retake the photo in good light, or ask an agronomist."
-      : "This is an aid, not a diagnosis. Check doubtful cases with an agronomist.";
-    $("scores").replaceChildren(...Object.entries(data.scores).map(([key, p]) => {
-      const item = document.createElement("li");
-      item.textContent = names[key] + ": " + percent(p);
-      return item;
-    }));
+    const sure = data.confidence >= 0.6;
+    $("badge").textContent = sure ? "Confidence " + percent(data.confidence) : "Low confidence " + percent(data.confidence);
+    $("badge").className = sure ? "badge good" : "badge";
+    $("label").textContent = (sure ? "" : "Possibly: ") + classes[data.label][0];
+    $("advice").textContent = sure ? classes[data.label][1] : "Retake the photo of a single leaf in good light, or ask an agronomist.";
+    $("scores").replaceChildren(...Object.entries(data.scores).sort((a, b) => b[1] - a[1]).map(scoreBar));
     $("version").textContent = "Model version " + data.model_version;
-    $("result").hidden = false;
+    showResult(true);
   } catch (error) {
     $("error").textContent = error.message || "The request failed. Try again.";
   } finally {
     $("submit").disabled = false;
+    $("submit").textContent = "Analyse leaf";
   }
 });
 </script>
